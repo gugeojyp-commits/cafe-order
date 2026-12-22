@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>음료 주문</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", sans-serif;
+        }
+        body {
+            background: #f5f5f7;
+            color: #1d1d1f;
+            padding: 32px 16px;
+            max-width: 440px;
+            margin: 0 auto;
+        }
+        .card {
+            background: #fff;
+            border-radius: 16px;
+            padding: 24px 20px;
+            box-shadow: 0 2px 12px rgba(0, 0, 0, 0.06);
+        }
+        h1 {
+            font-size: 20px;
+            margin-bottom: 6px;
+        }
+        .sub {
+            font-size: 13px;
+            color: #6e6e73;
+            margin-bottom: 20px;
+        }
+        label {
+            display: block;
+            font-size: 14px;
+            font-weight: 600;
+            margin-bottom: 8px;
+        }
+        input[type="text"] {
+            width: 100%;
+            padding: 14px;
+            font-size: 16px;
+            border: 1.5px solid #d2d2d7;
+            border-radius: 12px;
+            outline: none;
+            margin-bottom: 18px;
+        }
+        input[type="text"]:focus {
+            border-color: #6f4e37;
+        }
+        .menu-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            margin-bottom: 12px;
+        }
+        .menu-btn {
+            padding: 14px 10px;
+            font-size: 14px;
+            font-weight: 500;
+            background: #f5f5f7;
+            color: #1d1d1f;
+            border: 1.5px solid transparent;
+            border-radius: 12px;
+            cursor: pointer;
+            text-align: center;
+            word-break: keep-all;
+            transition: all 0.15s;
+        }
+        .menu-btn.full {
+            grid-column: 1 / -1;
+        }
+        .menu-btn.selected {
+            background: #f5ebe0;
+            color: #5c3a21;
+            border-color: #6f4e37;
+            font-weight: 700;
+        }
+        #customInput {
+            display: none;
+            margin-top: 4px;
+        }
+        .submit-btn {
+            width: 100%;
+            padding: 16px;
+            font-size: 16px;
+            font-weight: 700;
+            background: #6f4e37;
+            color: #fff;
+            border: none;
+            border-radius: 12px;
+            cursor: pointer;
+            margin-top: 6px;
+        }
+        .submit-btn:disabled {
+            background: #a8988d;
+            cursor: not-allowed;
+        }
+        .done-box {
+            display: none;
+            text-align: center;
+            padding: 20px 0;
+        }
+        .done-box h2 {
+            font-size: 19px;
+            margin-bottom: 8px;
+            color: #2e7d32;
+        }
+        .done-box p {
+            font-size: 14px;
+            color: #555;
+            margin-bottom: 20px;
+        }
+        .again-btn {
+            padding: 12px 20px;
+            font-size: 14px;
+            font-weight: 600;
+            background: #f5f5f7;
+            color: #1d1d1f;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+        }
+        .toast {
+            position: fixed;
+            bottom: 24px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(29, 29, 31, 0.92);
+            color: #fff;
+            padding: 12px 20px;
+            border-radius: 99px;
+            font-size: 14px;
+            display: none;
+            z-index: 100;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="card">
+        <div id="formBox">
+            <h1>☕ 음료 주문</h1>
+            <p class="sub">이름을 쓰고 원하는 메뉴를 선택한 후 주문하기를 눌러주세요</p>
+
+            <label for="nameInput">이름</label>
+            <input type="text" id="nameInput" placeholder="">
+
+            <label>메뉴 선택</label>
+            <div class="menu-grid" id="menuGrid"></div>
+            <input type="text" id="customInput" placeholder="원하는 메뉴를 직접 입력해 주세요">
+
+            <button class="submit-btn" id="submitBtn">주문하기</button>
+        </div>
+
+        <div class="done-box" id="doneBox">
+            <h2>주문 완료!</h2>
+            <p id="doneText"></p>
+            <button class="again-btn" id="againBtn">추가 주문하기</button>
+        </div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+
+    <script>
+        const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzMc8i1ExKPNknBltlzy4rjguYaMAAgGR1sJO4Y77-GSXJD4PijTCI3rIlDVkgMAXkf/exec";
+
+        const MENUS = [
+            "아이스 아메리카노",
+            "핫 아메리카노",
+            "아이스 라떼",
+            "핫 라떼",
+            "핫 허니 자몽티",
+            "아이스 라이트 딸기리치스파클링",
+            "기타(직접 입력하기)"
+        ];
+
+        const OTHER_MENU = "기타(직접 입력하기)";
+        let selectedMenu = "";
+
+        const formBox = document.getElementById("formBox");
+        const doneBox = document.getElementById("doneBox");
+        const doneText = document.getElementById("doneText");
+        const nameInput = document.getElementById("nameInput");
+        const menuGrid = document.getElementById("menuGrid");
+        const customInput = document.getElementById("customInput");
+        const submitBtn = document.getElementById("submitBtn");
+        const againBtn = document.getElementById("againBtn");
+        const toast = document.getElementById("toast");
+
+        function showToast(msg) {
+            toast.textContent = msg;
+            toast.style.display = "block";
+            setTimeout(() => { toast.style.display = "none"; }, 2200);
+        }
+
+        MENUS.forEach((menu) => {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "menu-btn" + (menu === OTHER_MENU ? " full" : "");
+            btn.textContent = menu;
+            btn.onclick = () => {
+                selectedMenu = menu;
+                document.querySelectorAll(".menu-btn").forEach(b => b.classList.remove("selected"));
+                btn.classList.add("selected");
+                if (menu === OTHER_MENU) {
+                    customInput.style.display = "block";
+                    customInput.focus();
+                } else {
+                    customInput.style.display = "none";
+                    customInput.value = "";
+                }
+            };
+            menuGrid.appendChild(btn);
+        });
+
+        submitBtn.onclick = async () => {
+            const name = nameInput.value.trim();
+            if (!name) {
+                showToast("이름을 입력해 주세요.");
+                nameInput.focus();
+                return;
+            }
+            if (!selectedMenu) {
+                showToast("메뉴를 선택해 주세요.");
+                return;
+            }
+            let finalMenu = selectedMenu;
+            if (selectedMenu === OTHER_MENU) {
+                finalMenu = customInput.value.trim();
+                if (!finalMenu) {
+                    showToast("메뉴 이름을 직접 입력해 주세요.");
+                    customInput.focus();
+                    return;
+                }
+            }
+
+            submitBtn.disabled = true;
+            submitBtn.textContent = "전송 중...";
+
+            try {
+                await fetch(SCRIPT_URL, {
+                    method: "POST",
+                    headers: { "Content-Type": "text/plain;charset=utf-8" },
+                    body: JSON.stringify({
+                        action: "add",
+                        order: { name, menu: finalMenu }
+                    })
+                });
+
+                doneText.textContent = `${name}님, [${finalMenu}] 주문이 접수되었습니다.`;
+                formBox.style.display = "none";
+                doneBox.style.display = "block";
+            } catch (e) {
+                showToast("전송에 실패했습니다. 다시 눌러주세요.");
+            } finally {
+                submitBtn.disabled = false;
+                submitBtn.textContent = "주문하기";
+            }
+        };
+
+        againBtn.onclick = () => {
+            nameInput.value = "";
+            customInput.value = "";
+            customInput.style.display = "none";
+            selectedMenu = "";
+            document.querySelectorAll(".menu-btn").forEach(b => b.classList.remove("selected"));
+            doneBox.style.display = "none";
+            formBox.style.display = "block";
+        };
+    </script>
+</body>
+</html>
